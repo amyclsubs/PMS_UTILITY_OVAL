@@ -145,14 +145,48 @@
                 <div class="row mb-2">
                     <div class="col-md-5">
                         <label class="form-label">Access Rights (Zones)</label>
-                        <div class="d-flex flex-wrap gap-2">
-                            @for (int i = 0; i < zones.Count; i++)
+                        @{
+                            // Display order: VIP, B1_Main, B1_Tenant, B2, B3 (any other zone is listed after these)
+                            var zrOrder = new List<string> { "VIP_ENTRY_EXIT", "MAIN_B1_ENTRY_EXIT", "TB1_ENTRY_EXIT", "B2_ENTRY_EXIT", "B3_ENTRY_EXIT" };
+                            // New format = 10 digits (Pass,Stay per zone in the order above). Anything else is the old 1-digit-per-zone format.
+                            bool zrNewFormat = accessRightsBinary.Length == 10 && accessRightsBinary.Replace("0", "").Replace("1", "").Length == 0;
+                            var zrShowOrder = new List<int>();
+                            for (int zrA = 0; zrA < zrOrder.Count; zrA++)
                             {
-                                var zone = zones[i];
+                                for (int zrB = 0; zrB < zones.Count; zrB++)
+                                {
+                                    string zrName = zones[zrB].zone_name;
+                                    if (string.Equals((zrName ?? "").Trim(), zrOrder[zrA], StringComparison.OrdinalIgnoreCase) && !zrShowOrder.Contains(zrB))
+                                    {
+                                        zrShowOrder.Add(zrB);
+                                    }
+                                }
+                            }
+                            for (int zrC = 0; zrC < zones.Count; zrC++)
+                            {
+                                if (!zrShowOrder.Contains(zrC)) { zrShowOrder.Add(zrC); }
+                            }
+                        }
+                        <div class="d-flex flex-wrap gap-2" id="zoneRightsBox">
+                            @foreach (int zrIdx in zrShowOrder)
+                            {
+                                var zone = zones[zrIdx];
                                 string zoneName = zone.zone_name;
-                                bool isChecked = i < accessRightsBinary.Length && accessRightsBinary[i] == '1';
+                                string zrKey = (zoneName ?? "").Trim().ToUpperInvariant();
+                                int zrPos = zrOrder.IndexOf(zrKey);
+                                bool isChecked;
+                                if (zrNewFormat)
+                                {
+                                    // 11 = Pass + Stay => ticked. 10 (pass only) is shown by the highlight script.
+                                    isChecked = zrPos >= 0 && accessRightsBinary.Substring(zrPos * 2, 2) == "11";
+                                }
+                                else
+                                {
+                                    // Old cards (1 digit per zone, database order): 1 is read as Pass + Stay
+                                    isChecked = zrIdx < accessRightsBinary.Length && accessRightsBinary[zrIdx] == '1';
+                                }
 
-                                <div class="form-check">
+                                <div class="form-check zone-right-item" data-zone-key="@zrKey">
                                     <input class="form-check-input" type="checkbox" name="zoneCheckboxes"
                                            value="@zoneName"
                                            id="zone_@zoneName.Replace(" ", "_")"
@@ -160,6 +194,7 @@
                                     <label class="form-check-label small text-muted" for="zone_@zoneName.Replace(" ", "_")">
                                         @zoneName
                                     </label>
+                                    <span class="zone-right-code">@(isChecked ? "11" : "00")</span>
                                 </div>
                             }
                         </div>
@@ -1303,4 +1338,62 @@
             }, 500);
         });
     }
+</script>
+
+<style>
+    /* Access Rights (Zones): highlight for Pass-only (10) and Pass + Stay (11) */
+    .zone-right-item { border-radius: 4px; }
+    .zone-right-item.zone-pass { background: #fff3cd; box-shadow: 0 0 0 3px #fff3cd; }
+    .zone-right-item.zone-full { background: #d1e7dd; box-shadow: 0 0 0 3px #d1e7dd; }
+    .zone-right-code { font-family: monospace; font-size: 11px; margin-left: 4px; padding: 0 4px; border-radius: 4px; background: #e9ecef; color: #495057; }
+</style>
+
+<script>
+    // Access Rights (Zones): a ticked zone = 11 (Pass + Stay). Zones that must be crossed to reach it = 10 (Pass only).
+    // VIP is independent. The same rules are applied again on the server when the card is saved.
+    (function () {
+        var box = document.getElementById('zoneRightsBox');
+        if (!box) return;
+
+        var REQUIRES = {
+            'B3_ENTRY_EXIT': ['B2_ENTRY_EXIT', 'MAIN_B1_ENTRY_EXIT'],
+            'B2_ENTRY_EXIT': ['MAIN_B1_ENTRY_EXIT'],
+            'TB1_ENTRY_EXIT': ['MAIN_B1_ENTRY_EXIT']
+        };
+
+        var items = Array.prototype.slice.call(box.querySelectorAll('.zone-right-item'));
+
+        function refreshZoneRights() {
+            var ticked = {};
+            var passOnly = {};
+
+            items.forEach(function (item) {
+                var cb = item.querySelector('input[type="checkbox"]');
+                if (cb && cb.checked) { ticked[item.getAttribute('data-zone-key')] = true; }
+            });
+
+            Object.keys(ticked).forEach(function (key) {
+                (REQUIRES[key] || []).forEach(function (req) {
+                    if (!ticked[req]) { passOnly[req] = true; }
+                });
+            });
+
+            items.forEach(function (item) {
+                var key = item.getAttribute('data-zone-key');
+                var code = item.querySelector('.zone-right-code');
+                var value = '00';
+                item.classList.remove('zone-pass', 'zone-full');
+                if (ticked[key]) { value = '11'; item.classList.add('zone-full'); }
+                else if (passOnly[key]) { value = '10'; item.classList.add('zone-pass'); }
+                if (code) { code.textContent = value; }
+            });
+        }
+
+        items.forEach(function (item) {
+            var cb = item.querySelector('input[type="checkbox"]');
+            if (cb) { cb.addEventListener('change', refreshZoneRights); }
+        });
+
+        refreshZoneRights();
+    })();
 </script>

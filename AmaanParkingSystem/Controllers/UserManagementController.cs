@@ -4,14 +4,72 @@ using Dapper;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.Data.SqlClient;
-using System.Text;
 using NPOI.SS.UserModel;
 using NPOI.XSSF.UserModel;
+using System.Text;
 
 public class UserManagementController : BaseController
 {
     public UserManagementController()
     {
+    }
+
+    // ------------------------------------------------------------------
+    // ACCESS RIGHTS FORMAT: 10 digits = 5 zones x [Pass, Stay]
+    // Fixed zone order: VIP, B1_Main, B1_Tenant, B2, B3
+    //   11 = Pass + Stay   10 = Pass only   00 = no access
+    // ------------------------------------------------------------------
+    private static readonly string[] AccessRightsZoneOrder =
+    {
+        "VIP_ENTRY_EXIT",
+        "MAIN_B1_ENTRY_EXIT",
+        "TB1_ENTRY_EXIT",
+        "B2_ENTRY_EXIT",
+        "B3_ENTRY_EXIT"
+    };
+
+    private static string BuildAccessRights(IEnumerable<string> selectedZones)
+    {
+        var selected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (selectedZones != null)
+        {
+            foreach (var zoneName in selectedZones)
+            {
+                if (!string.IsNullOrWhiteSpace(zoneName)) selected.Add(zoneName.Trim());
+            }
+        }
+
+        const int b1Main = 1, b1Tenant = 2, b2 = 3, b3 = 4;
+
+        // 0 = none, 1 = pass only, 2 = pass + stay
+        var level = new int[AccessRightsZoneOrder.Length];
+        for (int idx = 0; idx < level.Length; idx++)
+        {
+            if (selected.Contains(AccessRightsZoneOrder[idx])) level[idx] = 2;
+        }
+
+        // Zones that must be crossed to reach a selected zone get PASS only.
+        // A zone that is already selected (11) is never lowered. VIP is independent.
+        if (level[b3] == 2)
+        {
+            level[b2] = Math.Max(level[b2], 1);
+            level[b1Main] = Math.Max(level[b1Main], 1);
+        }
+        if (level[b2] == 2)
+        {
+            level[b1Main] = Math.Max(level[b1Main], 1);
+        }
+        if (level[b1Tenant] == 2)
+        {
+            level[b1Main] = Math.Max(level[b1Main], 1);
+        }
+
+        var rights = new StringBuilder();
+        foreach (var lvl in level)
+        {
+            rights.Append(lvl == 2 ? "11" : lvl == 1 ? "10" : "00");
+        }
+        return rights.ToString();
     }
 
     private void FillDropdownViewbags(SqlConnection conn)
@@ -666,14 +724,8 @@ public class UserManagementController : BaseController
                 if (errors.Count > 0)
                     return Json(new { success = false, message = "Please fix the highlighted rows. Nothing was saved.", errors });
 
-                // Access rights (same binary logic as AddOrEditCard)
-                var zonesList = conn.Query("SELECT zone_name FROM [AMAAN_PMS].[dbo].[db_tbl_04_zones]").ToList();
-                var binaryRights = new StringBuilder();
-                foreach (var z in zonesList)
-                {
-                    binaryRights.Append((request.Zones != null && request.Zones.Contains((string)z.zone_name)) ? "1" : "0");
-                }
-                string assignedRights = binaryRights.ToString();
+                // Access rights (same 10-digit logic as AddOrEditCard)
+                string assignedRights = BuildAccessRights(request.Zones);
 
                 // Card type mapping (same as AddOrEditCard)
                 string cardType = subCompanyInfo.applicable_card_type;
@@ -1004,14 +1056,8 @@ public class UserManagementController : BaseController
                 }
             }
 
-            // Binary Rights Logic using 'conn'
-            var zonesList = conn.Query("SELECT zone_name FROM [AMAAN_PMS].[dbo].[db_tbl_04_zones]").ToList();
-            var binaryRights = new StringBuilder();
-            foreach (var z in zonesList)
-            {
-                binaryRights.Append((zoneCheckboxes != null && zoneCheckboxes.Contains((string)z.zone_name)) ? "1" : "0");
-            }
-            string assignedRights = binaryRights.ToString();
+            // Access rights: 10 digits (Pass + Stay per zone), see BuildAccessRights
+            string assignedRights = BuildAccessRights(zoneCheckboxes);
 
             // Mapping Card Type
             string cardType = subCompanyInfo.applicable_card_type;
