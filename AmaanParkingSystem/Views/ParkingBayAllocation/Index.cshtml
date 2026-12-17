@@ -2,6 +2,7 @@
 @{
     ViewData["Title"] = "Parking Bay Allocation";
     var pbaJson = System.Text.Json.JsonSerializer.Serialize(Model.Rows);
+    var pbaZonesJson = System.Text.Json.JsonSerializer.Serialize(Model.Zones);
 }
 
 <style>
@@ -254,13 +255,18 @@
             width: 42px;
         }
 
-    .pba-grid tr.row:nth-child(even) td:not(.rn) {
-        background: #fafcfd;
+    .pba-grid tr.pba-row {
+        display: table-row;
+        margin: 0;
     }
 
-    .pba-grid tr.row:hover td:not(.rn) {
-        background: #eef7f2;
-    }
+        .pba-grid tr.pba-row:nth-child(even) td:not(.rn) {
+            background: #fafcfd;
+        }
+
+        .pba-grid tr.pba-row:hover td:not(.rn) {
+            background: #eef7f2;
+        }
 
     .pba-grid tr.grp td {
         background: #dcebe3;
@@ -360,6 +366,7 @@
 <script>
     (function () {
         var DATA = @Html.Raw(pbaJson);
+        var ZONES = @Html.Raw(pbaZonesJson);
 
         // Zone display order: VIP, B1 Main, B1 Tenant, B2, B3 (others after these)
         var ZONE_ORDER = ['VIP_ENTRY_EXIT', 'MAIN_B1_ENTRY_EXIT', 'TB1_ENTRY_EXIT', 'B2_ENTRY_EXIT', 'B3_ENTRY_EXIT'];
@@ -390,6 +397,12 @@
                 var o = sites[s][z] = sites[s][z] || { total: 0, used: 0 };
                 o.total++;
                 if (r.Status !== 'VACANT') o.used++;
+            });
+            // zones from the zones master that have no bays yet (e.g. VIP)
+            ZONES.forEach(function (zr) {
+                var s = zr.SiteName || NO_SITE, z = zr.ZoneName;
+                sites[s] = sites[s] || {};
+                sites[s][z] = sites[s][z] || { total: 0, used: 0 };
             });
 
             var siteNames = Object.keys(sites).sort(natural);
@@ -452,7 +465,7 @@
         }
 
         function rowHtml(r, n, g, hidden) {
-            return '<tr class="row"' + (g === null ? '' : ' data-g="' + esc(g) + '"') + (hidden ? ' style="display:none"' : '') + '><td class="rn">' + n + '</td>' +
+            return '<tr class="pba-row"' + (g === null ? '' : ' data-g="' + esc(g) + '"') + (hidden ? ' style="display:none"' : '') + '><td class="rn">' + n + '</td>' +
                 '<td><b>' + esc(r.ParkingNo) + '</b></td><td>' + tag(r) + '</td>' +
                 '<td>' + esc(r.CompanyName) + '</td><td>' + esc(r.SubCompanyName) + '</td>' +
                 '<td>' + esc(r.CardNo) + '</td><td>' + esc(r.CardName) + '</td><td>' + esc(r.CardType) + '</td>' +
@@ -483,6 +496,10 @@
                 '<span class="pba-chip o">Vacant: ' + (zoneAll.length - used) + '</span>' +
                 '<span class="pba-chip">Showing: ' + rows.length + '</span>';
 
+            if (!zoneAll.length) {
+                host.innerHTML = '<div class="pba-empty">No parking bays are defined for this zone in the Parking Layout.</div>';
+                return;
+            }
             if (!rows.length) {
                 host.innerHTML = '<div class="pba-empty">No bays match the current filter.</div>';
                 return;
@@ -524,7 +541,7 @@
                     var nowClosed = !g.classList.contains('closed');
                     g.classList.toggle('closed', nowClosed);
                     collapsed[key] = nowClosed;
-                    Array.prototype.forEach.call(host.querySelectorAll('tr.row'), function (r) {
+                    Array.prototype.forEach.call(host.querySelectorAll('tr.pba-row'), function (r) {
                         if (r.getAttribute('data-g') === key) r.style.display = nowClosed ? 'none' : '';
                     });
                 });
@@ -538,7 +555,7 @@
                 g.classList.toggle('closed', closed);
                 collapsed[key] = closed;
             });
-            Array.prototype.forEach.call(host.querySelectorAll('tr.row'), function (r) {
+            Array.prototype.forEach.call(host.querySelectorAll('tr.pba-row'), function (r) {
                 r.style.display = closed ? 'none' : '';
             });
         }

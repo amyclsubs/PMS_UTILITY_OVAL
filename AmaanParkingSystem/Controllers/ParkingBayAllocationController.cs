@@ -24,9 +24,17 @@ namespace AmaanParkingSystem.Controllers
         public string OwnerContact { get; set; } = "";
     }
 
+    // One zone from the zones master (listed even when it has no bays yet)
+    public class PbaZoneRow
+    {
+        public string SiteName { get; set; } = "";
+        public string ZoneName { get; set; } = "";
+    }
+
     public class PbaPageVm
     {
         public List<PbaRow> Rows { get; set; } = new List<PbaRow>();
+        public List<PbaZoneRow> Zones { get; set; } = new List<PbaZoneRow>();
         public string SyncedOn { get; set; } = "";
         public string Error { get; set; } = "";
     }
@@ -180,6 +188,22 @@ namespace AmaanParkingSystem.Controllers
             return rows;
         }
 
+        // All zones from the zones master, so zones without bays (e.g. VIP) still appear in the tree
+        private List<PbaZoneRow> PbaReadZones(SqlConnection conn)
+        {
+            return conn.Query<PbaZoneRow>($@"
+                SELECT
+                    ISNULL(st.site_name, ISNULL((SELECT TOP 1 CAST(s2.site_name AS NVARCHAR(200)) FROM {PbaSitesTable} s2 ORDER BY s2.id), '')) AS SiteName,
+                    ISNULL(CAST(z.zone_name AS NVARCHAR(200)), '') AS ZoneName
+                FROM {PbaZonesTable} z
+                OUTER APPLY (
+                    SELECT TOP 1 CAST(s.site_name AS NVARCHAR(200)) AS site_name
+                    FROM {PbaSitesTable} s
+                    WHERE CAST(s.site_id AS NVARCHAR(100)) = CAST(z.site_id AS NVARCHAR(100))
+                ) st
+                WHERE ISNULL(LTRIM(RTRIM(CAST(z.zone_name AS NVARCHAR(200)))), '') <> ''").ToList();
+        }
+
         [HttpGet]
         public IActionResult Index()
         {
@@ -204,6 +228,15 @@ namespace AmaanParkingSystem.Controllers
             catch (Exception ex)
             {
                 if (string.IsNullOrEmpty(vm.Error)) vm.Error = ex.Message;
+            }
+
+            try
+            {
+                vm.Zones = PbaReadZones(conn);
+            }
+            catch
+            {
+                // zone list is only a convenience; the grid still works without it
             }
 
             return View("~/Views/ParkingBayAllocation/Index.cshtml", vm);
