@@ -1068,7 +1068,8 @@ public class UserManagementController : BaseController
             {
                 conn.Execute(@"
                 UPDATE [AMAAN_PMS].[dbo].[db_tbl_11_cards_allocated]
-                SET customer_id=@customer_id, car_parkers_company_id=@car_parkers_company_id, 
+                SET customer_id=@customer_id, car_parkers_company_id=@car_parkers_company_id,                     
+\
                     car_parkers_company_name=@car_parkers_company_name, car_parkers_sub_co_id=@car_parkers_sub_co_id, 
                     car_parkers_sub_co_name=@car_parkers_sub_co_name, cardno=@cardno, cardname=@cardname, 
                     car_owner_name=@car_owner_name, car_owner_contact_no=@car_owner_contact_no, car_owner_email=@car_owner_email, 

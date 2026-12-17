@@ -1,0 +1,574 @@
+﻿@model AmaanParkingSystem.Controllers.PbaPageVm
+@{
+    ViewData["Title"] = "Parking Bay Allocation";
+    var pbaJson = System.Text.Json.JsonSerializer.Serialize(Model.Rows);
+}
+
+<style>
+    .pba-wrap {
+        color: #1f2d3d;
+    }
+
+    .pba-head h2 {
+        font-size: 24px;
+        font-weight: 700;
+        color: #0b3d2e;
+        margin: 0 0 2px 0;
+    }
+
+    .pba-head p {
+        font-size: 13px;
+        color: #5f7168;
+        margin: 0 0 12px 0;
+    }
+
+    .pba-alert {
+        background: #fdecec;
+        border: 1px solid #f3c3c3;
+        color: #8a1c14;
+        border-radius: 8px;
+        padding: 8px 12px;
+        font-size: 13px;
+        margin-bottom: 10px;
+    }
+
+    .pba-layout {
+        display: flex;
+        gap: 14px;
+        align-items: flex-start;
+    }
+
+    .pba-tree {
+        width: 270px;
+        flex-shrink: 0;
+        background: #fff;
+        border: 1px solid #d5dde3;
+        border-radius: 8px;
+        padding: 8px 0;
+        max-height: calc(100vh - 210px);
+        overflow-y: auto;
+    }
+
+    .pba-tree-title {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: .06em;
+        color: #6b7d74;
+        padding: 4px 14px 8px 14px;
+        text-transform: uppercase;
+    }
+
+    .pba-site {
+        padding: 7px 14px;
+        font-weight: 700;
+        font-size: 13.5px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: #0b3d2e;
+    }
+
+        .pba-site:hover {
+            background: #f1f6f3;
+        }
+
+        .pba-site i {
+            font-size: 11px;
+            width: 10px;
+            transition: transform .15s;
+        }
+
+        .pba-site.closed i {
+            transform: rotate(-90deg);
+        }
+
+    .pba-zones {
+        margin-bottom: 4px;
+    }
+
+    .pba-site.closed + .pba-zones {
+        display: none;
+    }
+
+    .pba-zone {
+        padding: 6px 14px 6px 36px;
+        font-size: 13px;
+        cursor: pointer;
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        border-left: 3px solid transparent;
+    }
+
+        .pba-zone:hover {
+            background: #f1f6f3;
+        }
+
+        .pba-zone.active {
+            background: #e3f5ec;
+            border-left-color: #1c9b61;
+            font-weight: 700;
+        }
+
+        .pba-zone small {
+            color: #6b7d74;
+            white-space: nowrap;
+        }
+
+    .pba-main {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .pba-toolbar {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+        background: #fff;
+        border: 1px solid #d5dde3;
+        border-radius: 8px;
+        padding: 8px 10px;
+        margin-bottom: 8px;
+    }
+
+        .pba-toolbar input[type=text], .pba-toolbar select {
+            border: 1px solid #c9d3da;
+            border-radius: 6px;
+            padding: 6px 10px;
+            font-size: 13px;
+        }
+
+        .pba-toolbar input[type=text] {
+            min-width: 200px;
+        }
+
+        .pba-toolbar label {
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            margin: 0;
+        }
+
+    .pba-btn {
+        border: 1px solid #c9d3da;
+        background: #fff;
+        border-radius: 6px;
+        padding: 6px 12px;
+        font-size: 13px;
+        cursor: pointer;
+    }
+
+        .pba-btn:hover {
+            background: #f1f6f3;
+        }
+
+    .pba-btn-primary {
+        background: #1c9b61;
+        border-color: #1c9b61;
+        color: #fff;
+    }
+
+        .pba-btn-primary:hover {
+            background: #167d4e;
+        }
+
+    .pba-spacer {
+        flex: 1;
+    }
+
+    .pba-path {
+        font-size: 13px;
+        color: #44566a;
+        margin-bottom: 6px;
+    }
+
+        .pba-path b {
+            color: #0b3d2e;
+        }
+
+    .pba-chips {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 8px;
+        flex-wrap: wrap;
+    }
+
+    .pba-chip {
+        font-size: 12px;
+        padding: 3px 10px;
+        border-radius: 12px;
+        background: #eef2f5;
+        color: #34495e;
+    }
+
+        .pba-chip.g {
+            background: #d3f0e1;
+            color: #11643d;
+        }
+
+        .pba-chip.o {
+            background: #fff3cd;
+            color: #7a5a00;
+        }
+
+    .pba-grid-box {
+        background: #fff;
+        border: 1px solid #b9c4cc;
+        border-radius: 4px;
+        overflow: auto;
+        max-height: calc(100vh - 330px);
+    }
+
+    table.pba-grid {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 12.5px;
+    }
+
+    .pba-grid th {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: #e8edf1;
+        border: 1px solid #b9c4cc;
+        padding: 5px 8px;
+        text-align: left;
+        font-weight: 700;
+        white-space: nowrap;
+        color: #243b4a;
+    }
+
+    .pba-grid td {
+        border: 1px solid #d5dde3;
+        padding: 4px 8px;
+        white-space: nowrap;
+    }
+
+        .pba-grid td.rn, .pba-grid th.rn {
+            background: #e8edf1;
+            color: #6b7d74;
+            text-align: center;
+            width: 42px;
+        }
+
+    .pba-grid tr.row:nth-child(even) td:not(.rn) {
+        background: #fafcfd;
+    }
+
+    .pba-grid tr.row:hover td:not(.rn) {
+        background: #eef7f2;
+    }
+
+    .pba-grid tr.grp td {
+        background: #dcebe3;
+        font-weight: 700;
+        color: #0b3d2e;
+        cursor: pointer;
+    }
+
+        .pba-grid tr.grp td i {
+            width: 12px;
+            font-size: 11px;
+            transition: transform .15s;
+        }
+
+    .pba-grid tr.grp.closed td i {
+        transform: rotate(-90deg);
+    }
+
+    .pba-grid tr.grp.vac td {
+        background: #eceeed;
+        color: #5b6560;
+    }
+
+    .pba-tag {
+        font-size: 11px;
+        font-weight: 700;
+        padding: 1px 8px;
+        border-radius: 10px;
+    }
+
+        .pba-tag.a {
+            background: #d3f0e1;
+            color: #11643d;
+        }
+
+        .pba-tag.v {
+            background: #eceeed;
+            color: #5b6560;
+        }
+
+        .pba-tag.n {
+            background: #fdecec;
+            color: #8a1c14;
+        }
+
+    .pba-empty {
+        padding: 40px 10px;
+        text-align: center;
+        color: #6b7d74;
+        font-size: 14px;
+    }
+</style>
+
+<div class="container-fluid mt-3 pba-wrap">
+    <div class="pba-head">
+        <h2><i class="fas fa-parking"></i> Parking Bay Allocation</h2>
+        <p>
+            Select a zone on the left to see which parking bay is allotted to whom.
+            Data is refreshed from Card Registration and Parking Layout every time this page opens@(string.IsNullOrEmpty(Model.SyncedOn) ? "." : " (last refresh " + Model.SyncedOn + ").")
+        </p>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Model.Error))
+    {
+        <div class="pba-alert"><i class="fas fa-exclamation-triangle"></i> @Model.Error</div>
+    }
+
+    <div class="pba-layout">
+        <div class="pba-tree">
+            <div class="pba-tree-title">Site / Zone</div>
+            <div id="pbaTree"></div>
+        </div>
+
+        <div class="pba-main">
+            <div class="pba-toolbar">
+                <input type="text" id="pbaSearch" placeholder="Search bay, company, card, plate, owner..." />
+                <select id="pbaStatus">
+                    <option value="">All bays</option>
+                    <option value="ALLOTTED">Allotted only</option>
+                    <option value="VACANT">Vacant only</option>
+                </select>
+                <label><input type="checkbox" id="pbaGroup" checked /> Group by company</label>
+                <span class="pba-spacer"></span>
+                <button type="button" class="pba-btn" id="pbaExpand">Expand all</button>
+                <button type="button" class="pba-btn" id="pbaCollapse">Collapse all</button>
+                <button type="button" class="pba-btn" id="pbaExport"><i class="fas fa-file-csv"></i> Export CSV</button>
+                <button type="button" class="pba-btn pba-btn-primary" id="pbaRefresh"><i class="fas fa-sync"></i> Refresh</button>
+            </div>
+
+            <div class="pba-path" id="pbaPath"></div>
+            <div class="pba-chips" id="pbaChips"></div>
+            <div class="pba-grid-box"><div id="pbaGridHost"><div class="pba-empty">Select a zone from the list on the left.</div></div></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function () {
+        var DATA = @Html.Raw(pbaJson);
+
+        // Zone display order: VIP, B1 Main, B1 Tenant, B2, B3 (others after these)
+        var ZONE_ORDER = ['VIP_ENTRY_EXIT', 'MAIN_B1_ENTRY_EXIT', 'TB1_ENTRY_EXIT', 'B2_ENTRY_EXIT', 'B3_ENTRY_EXIT'];
+        var NO_SITE = '(No site)';
+        var NO_ZONE = '(Not in parking layout)';
+        var VAC_KEY = '__VACANT__';
+
+        var sel = { site: null, zone: null };
+        var collapsed = {};   // group key -> true when closed
+
+        function esc(s) {
+            return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+        function siteOf(r) { return r.SiteName || (r.Status === 'NOT_IN_LAYOUT' ? NO_SITE : (r.SiteId ? 'Site ' + r.SiteId : NO_SITE)); }
+        function zoneOf(r) { return r.ZoneName || NO_ZONE; }
+        function natural(a, b) { return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' }); }
+        function zoneRank(name) {
+            var i = ZONE_ORDER.indexOf(String(name).trim().toUpperCase());
+            return i < 0 ? 99 : i;
+        }
+
+        // ---------- build Site > Zone tree ----------
+        function buildTree() {
+            var sites = {};
+            DATA.forEach(function (r) {
+                var s = siteOf(r), z = zoneOf(r);
+                sites[s] = sites[s] || {};
+                var o = sites[s][z] = sites[s][z] || { total: 0, used: 0 };
+                o.total++;
+                if (r.Status !== 'VACANT') o.used++;
+            });
+
+            var siteNames = Object.keys(sites).sort(natural);
+            var host = document.getElementById('pbaTree');
+            if (!siteNames.length) {
+                host.innerHTML = '<div class="pba-empty">No parking bays found.</div>';
+                return;
+            }
+
+            var html = '';
+            siteNames.forEach(function (s, idx) {
+                var zones = Object.keys(sites[s]).sort(function (a, b) {
+                    return zoneRank(a) - zoneRank(b) || natural(a, b);
+                });
+                html += '<div class="pba-site' + (idx === 0 || siteNames.length === 1 ? '' : ' closed') + '" data-site="' + esc(s) + '"><i class="fas fa-chevron-down"></i><i class="fas fa-building"></i> ' + esc(s) + '</div>';
+                html += '<div class="pba-zones">';
+                zones.forEach(function (z) {
+                    var o = sites[s][z];
+                    html += '<div class="pba-zone" data-site="' + esc(s) + '" data-zone="' + esc(z) + '"><span>' + esc(z) + '</span><small>' + o.used + ' / ' + o.total + '</small></div>';
+                });
+                html += '</div>';
+            });
+            host.innerHTML = html;
+
+            Array.prototype.forEach.call(host.querySelectorAll('.pba-site'), function (el) {
+                el.addEventListener('click', function () { el.classList.toggle('closed'); });
+            });
+            Array.prototype.forEach.call(host.querySelectorAll('.pba-zone'), function (el) {
+                el.addEventListener('click', function () {
+                    sel.site = el.getAttribute('data-site');
+                    sel.zone = el.getAttribute('data-zone');
+                    Array.prototype.forEach.call(host.querySelectorAll('.pba-zone'), function (x) { x.classList.remove('active'); });
+                    el.classList.add('active');
+                    collapsed = {};
+                    render();
+                });
+            });
+        }
+
+        // ---------- rows for the selected zone, after filters ----------
+        function currentRows() {
+            if (!sel.zone) return [];
+            var q = document.getElementById('pbaSearch').value.trim().toLowerCase();
+            var st = document.getElementById('pbaStatus').value;
+            return DATA.filter(function (r) {
+                if (siteOf(r) !== sel.site || zoneOf(r) !== sel.zone) return false;
+                if (st && r.Status !== st) return false;
+                if (q) {
+                    var hay = [r.ParkingNo, r.CompanyName, r.SubCompanyName, r.CardNo, r.CardName, r.CardType, r.PlateNo, r.OwnerName, r.OwnerContact].join(' ').toLowerCase();
+                    if (hay.indexOf(q) < 0) return false;
+                }
+                return true;
+            }).sort(function (a, b) { return natural(a.ParkingNo, b.ParkingNo); });
+        }
+
+        function tag(r) {
+            if (r.Status === 'ALLOTTED') return '<span class="pba-tag a">Allotted</span>';
+            if (r.Status === 'NOT_IN_LAYOUT') return '<span class="pba-tag n">Not in layout</span>';
+            return '<span class="pba-tag v">Vacant</span>';
+        }
+
+        function rowHtml(r, n, g, hidden) {
+            return '<tr class="row"' + (g === null ? '' : ' data-g="' + esc(g) + '"') + (hidden ? ' style="display:none"' : '') + '><td class="rn">' + n + '</td>' +
+                '<td><b>' + esc(r.ParkingNo) + '</b></td><td>' + tag(r) + '</td>' +
+                '<td>' + esc(r.CompanyName) + '</td><td>' + esc(r.SubCompanyName) + '</td>' +
+                '<td>' + esc(r.CardNo) + '</td><td>' + esc(r.CardName) + '</td><td>' + esc(r.CardType) + '</td>' +
+                '<td>' + esc(r.PlateNo) + '</td><td>' + esc(r.OwnerName) + '</td><td>' + esc(r.OwnerContact) + '</td>' +
+                '<td>' + esc(r.CardStatus) + '</td></tr>';
+        }
+
+        // ---------- grid ----------
+        function render() {
+            var host = document.getElementById('pbaGridHost');
+            var path = document.getElementById('pbaPath');
+            var chips = document.getElementById('pbaChips');
+
+            if (!sel.zone) {
+                path.innerHTML = '';
+                chips.innerHTML = '';
+                host.innerHTML = '<div class="pba-empty">Select a zone from the list on the left.</div>';
+                return;
+            }
+
+            var rows = currentRows();
+            var zoneAll = DATA.filter(function (r) { return siteOf(r) === sel.site && zoneOf(r) === sel.zone; });
+            var used = zoneAll.filter(function (r) { return r.Status !== 'VACANT'; }).length;
+
+            path.innerHTML = '<b>' + esc(sel.site) + '</b> &rsaquo; <b>' + esc(sel.zone) + '</b>';
+            chips.innerHTML = '<span class="pba-chip">Total bays: ' + zoneAll.length + '</span>' +
+                '<span class="pba-chip g">Allotted: ' + used + '</span>' +
+                '<span class="pba-chip o">Vacant: ' + (zoneAll.length - used) + '</span>' +
+                '<span class="pba-chip">Showing: ' + rows.length + '</span>';
+
+            if (!rows.length) {
+                host.innerHTML = '<div class="pba-empty">No bays match the current filter.</div>';
+                return;
+            }
+
+            var head = '<table class="pba-grid"><thead><tr><th class="rn">#</th><th>Parking No</th><th>Status</th><th>Company</th><th>Sub Company</th><th>Card No</th><th>Card Name</th><th>Card Type</th><th>Vehicle Plate</th><th>Owner</th><th>Contact</th><th>Card Status</th></tr></thead><tbody>';
+            var body = '';
+            var n = 0;
+
+            if (document.getElementById('pbaGroup').checked) {
+                var groups = {};
+                rows.forEach(function (r) {
+                    var key = r.Status === 'VACANT' ? VAC_KEY : (r.CompanyName || '(No company)');
+                    (groups[key] = groups[key] || []).push(r);
+                });
+                Object.keys(groups).sort(function (a, b) {
+                    if (a === VAC_KEY) return 1;
+                    if (b === VAC_KEY) return -1;
+                    return natural(a, b);
+                }).forEach(function (key) {
+                    var isVac = key === VAC_KEY;
+                    var label = isVac ? 'Vacant bays' : key;
+                    var closed = !!collapsed[key];
+                    body += '<tr class="grp' + (closed ? ' closed' : '') + (isVac ? ' vac' : '') + '" data-key="' + esc(key) + '"><td colspan="12"><i class="fas fa-chevron-down"></i> ' + esc(label) + ' &nbsp;(' + groups[key].length + ')</td></tr>';
+                    groups[key].forEach(function (r) {
+                        n++;
+                        body += rowHtml(r, n, key, closed);
+                    });
+                });
+            } else {
+                rows.forEach(function (r) { n++; body += rowHtml(r, n, null, false); });
+            }
+
+            host.innerHTML = head + body + '</tbody></table>';
+
+            Array.prototype.forEach.call(host.querySelectorAll('tr.grp'), function (g) {
+                g.addEventListener('click', function () {
+                    var key = g.getAttribute('data-key');
+                    var nowClosed = !g.classList.contains('closed');
+                    g.classList.toggle('closed', nowClosed);
+                    collapsed[key] = nowClosed;
+                    Array.prototype.forEach.call(host.querySelectorAll('tr.row'), function (r) {
+                        if (r.getAttribute('data-g') === key) r.style.display = nowClosed ? 'none' : '';
+                    });
+                });
+            });
+        }
+
+        function setAllGroups(closed) {
+            var host = document.getElementById('pbaGridHost');
+            Array.prototype.forEach.call(host.querySelectorAll('tr.grp'), function (g) {
+                var key = g.getAttribute('data-key');
+                g.classList.toggle('closed', closed);
+                collapsed[key] = closed;
+            });
+            Array.prototype.forEach.call(host.querySelectorAll('tr.row'), function (r) {
+                r.style.display = closed ? 'none' : '';
+            });
+        }
+
+        // ---------- export (CSV opens in Excel) ----------
+        function csvCell(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }
+        function exportCsv() {
+            var rows = currentRows();
+            if (!rows.length) { alert('Select a zone with bays to export.'); return; }
+            var lines = [['Site', 'Zone', 'Parking No', 'Status', 'Company', 'Sub Company', 'Card No', 'Card Name', 'Card Type', 'Vehicle Plate', 'Owner', 'Contact', 'Card Status'].map(csvCell).join(',')];
+            rows.forEach(function (r) {
+                lines.push([siteOf(r), zoneOf(r), r.ParkingNo, r.Status, r.CompanyName, r.SubCompanyName, r.CardNo, r.CardName, r.CardType, r.PlateNo, r.OwnerName, r.OwnerContact, r.CardStatus].map(csvCell).join(','));
+            });
+            var blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+            var a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'Parking_Bay_Allocation_' + String(sel.zone).replace(/[^A-Za-z0-9_-]+/g, '_') + '.csv';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        }
+
+        document.getElementById('pbaSearch').addEventListener('input', render);
+        document.getElementById('pbaStatus').addEventListener('change', render);
+        document.getElementById('pbaGroup').addEventListener('change', render);
+        document.getElementById('pbaExpand').addEventListener('click', function () { setAllGroups(false); });
+        document.getElementById('pbaCollapse').addEventListener('click', function () { setAllGroups(true); });
+        document.getElementById('pbaExport').addEventListener('click', exportCsv);
+        document.getElementById('pbaRefresh').addEventListener('click', function () { window.location.reload(); });
+
+        buildTree();
+    })();
+</script>
